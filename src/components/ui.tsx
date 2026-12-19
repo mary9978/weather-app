@@ -1,3 +1,4 @@
+"use client";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import {
   Sun,

@@ -1,6 +1,4 @@
 import type { Cond } from "./components/ui";
-import type { Language } from "./i18n";
-import { localDigits } from "./i18n";
 
 export type City = {
   id: string;
@@ -160,10 +158,19 @@ export const bgMode = (c: City) =>
         ? "cloudy"
         : "sunny";
 
-/** i18n key for a weather condition (see `conditions.*` in locale files). */
-export const condKey = (cond: Cond) => `conditions.${cond}`;
+export const condLabel: Record<Cond, string> = {
+  sunny: "Sunny",
+  partly: "Partly cloudy",
+  cloudy: "Overcast",
+  rain: "Light rain",
+  storm: "Thunderstorm",
+  snow: "Light snow",
+  fog: "Foggy",
+  "clear-night": "Clear night",
+  "cloudy-night": "Cloudy night",
+};
 
-export type Hour = { h: number; t: number; rain: number; wind: number; cond: Cond };
+export type Hour = { label: string; h: number; t: number; rain: number; wind: number; cond: Cond };
 export function hourly(c: City, n = 48): Hour[] {
   return Array.from({ length: n }, (_, i) => {
     const h = (c.hour + i) % 24;
@@ -175,26 +182,20 @@ export function hourly(c: City, n = 48): Hour[] {
     if (night && cond === "partly") cond = "cloudy-night";
     if (!night && cond === "clear-night") cond = "sunny";
     if (rain > 60 && (cond === "sunny" || cond === "partly" || cond === "cloudy")) cond = "rain";
-    return { h, t, rain, wind: Math.round(c.wind + Math.sin(i / 2.4) * 5), cond };
+    return {
+      label: i === 0 ? "Now" : `${String(h).padStart(2, "0")}:00`,
+      h,
+      t,
+      rain,
+      wind: Math.round(c.wind + Math.sin(i / 2.4) * 5),
+      cond,
+    };
   });
 }
 
-/** Localized label for one 48-hour slot. index 0 renders as "Now", otherwise HH:00. */
-export function hourLabel(h: Hour, i: number, lang: Language) {
-  return i === 0 ? "hourly.now" : localDigits(`${String(h.h).padStart(2, "0")}:00`, lang);
-}
-
-export type Day = { nameKey: string; cond: Cond; rain: number; min: number; max: number };
+export type Day = { name: string; cond: Cond; rain: number; min: number; max: number };
 export function daily(c: City): Day[] {
-  const keys = [
-    "days.today",
-    "days.tue",
-    "days.wed",
-    "days.thu",
-    "days.fri",
-    "days.sat",
-    "days.sun",
-  ];
+  const names = ["Today", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const conds: Cond[] = [
     c.cond === "clear-night" ? "sunny" : c.cond,
     "partly",
@@ -204,10 +205,10 @@ export function daily(c: City): Day[] {
     "partly",
     "sunny",
   ];
-  return keys.map((nameKey, i) => {
+  return names.map((name, i) => {
     const d = Math.sin(i * 1.7) * 2.5;
     return {
-      nameKey,
+      name,
       cond: conds[i],
       rain: Math.max(
         0,
@@ -224,9 +225,9 @@ export function daily(c: City): Day[] {
 
 export const aqiLevel = (v: number) =>
   v <= 50
-    ? { l: "aqi.good", c: "#22c55e" }
+    ? { l: "Good", c: "#22c55e" }
     : v <= 100
-      ? { l: "aqi.moderate", c: "#eab308" }
+      ? { l: "Moderate", c: "#eab308" }
       : v <= 150
-        ? { l: "aqi.sensitive", c: "#f97316" }
-        : { l: "aqi.unhealthy", c: "#ef4444" };
+        ? { l: "Unhealthy for sensitive groups", c: "#f97316" }
+        : { l: "Unhealthy", c: "#ef4444" };
