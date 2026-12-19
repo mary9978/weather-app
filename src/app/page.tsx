@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   CloudSun,
   Search,
@@ -26,6 +27,8 @@ import {
   Week,
 } from "../components/cards";
 import { bgMode, CITIES, hourly } from "../data";
+import { localDigits, SUPPORTED_LANGUAGES, type Language } from "../i18n";
+import { useI18n } from "../i18n/I18nProvider";
 
 type Status = "live" | "loading" | "error" | "empty";
 const bgGrad: Record<string, string> = {
@@ -36,6 +39,10 @@ const bgGrad: Record<string, string> = {
 };
 
 export default function Page() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as Language;
+  const num = (n: number | string) => localDigits(n, lang);
+  const { switchLang } = useI18n();
   const [dark, setDark] = useState(false);
   const [unit, setUnit] = useState("C");
   const [saved, setSaved] = useState(["nyc", "lon", "tok", "dxb"]);
@@ -95,7 +102,7 @@ export default function Page() {
       () =>
         (
           Array.from(
-            document.querySelectorAll<HTMLInputElement>('input[aria-label="Search city"]'),
+            document.querySelectorAll<HTMLInputElement>(`input[aria-label="${t("nav.searchAria")}"]`),
           ).find((i) => i.offsetParent) ?? null
         )?.focus(),
       50,
@@ -114,9 +121,9 @@ export default function Page() {
     <div className="relative w-full">
       <Input
         icon={<Search size={16} />}
-        placeholder="Search city…"
+        placeholder={t("nav.searchPlaceholder")}
         value={q}
-        aria-label="Search city"
+        aria-label={t("nav.searchAria")}
         onChange={(e) => {
           setQ(e.target.value);
           setOpen(true);
@@ -147,7 +154,7 @@ export default function Page() {
             {!q ? (
               <>
                 <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">
-                  Recent searches
+                  {t("nav.recentSearches")}
                 </p>
                 {recents.map((r) => (
                   <button
@@ -179,9 +186,7 @@ export default function Page() {
                 </button>
               ))
             ) : (
-              <p className="px-3 py-4 text-center text-sm text-muted">
-                No cities match “{q}”. Press Enter to search.
-              </p>
+              <p className="px-3 py-4 text-center text-sm text-muted">{t("nav.noMatch", { q })}</p>
             )}
           </div>
         </>
@@ -215,7 +220,7 @@ export default function Page() {
                 <span className="block text-xs text-muted">{c.country}</span>
               </span>
               <span className={cx("text-sm font-semibold", collapsed && "lg:hidden")}>
-                {Math.round(f(h.t))}°
+                {num(Math.round(f(h.t)))}°
               </span>
             </button>
           </li>
@@ -233,14 +238,14 @@ export default function Page() {
             collapsed && "lg:hidden",
           )}
         >
-          Saved cities
+          {t("nav.savedCities")}
         </span>
         <Button
           variant="ghost"
           size="icon"
           className="max-lg:hidden !size-8"
           onClick={() => setCollapsed(!collapsed)}
-          aria-label="Toggle sidebar"
+          aria-label={t("nav.toggleSidebar")}
         >
           {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </Button>
@@ -248,10 +253,10 @@ export default function Page() {
       <div className="flex-1 overflow-y-auto">{list}</div>
       <Button variant="soft" className="mt-3 w-full" onClick={focusSearch}>
         <Plus size={16} />
-        <span className={cx(collapsed && "lg:hidden")}>Add city</span>
+        <span className={cx(collapsed && "lg:hidden")}>{t("nav.addCity")}</span>
       </Button>
       <div className={cx("mt-4 border-t border-line pt-3", collapsed && "lg:hidden")}>
-        <p className="mb-2 px-1 text-xs text-muted">Preview state</p>
+        <p className="mb-2 px-1 text-xs text-muted">{t("nav.previewState")}</p>
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-soft p-1">
           {(["live", "loading", "error", "empty"] as Status[]).map((s) => (
             <button
@@ -262,7 +267,7 @@ export default function Page() {
                 status === s ? "bg-card text-primary shadow-sm" : "text-muted hover:text-ink",
               )}
             >
-              {s}
+              {t(`status.${s}`)}
             </button>
           ))}
         </div>
@@ -287,7 +292,7 @@ export default function Page() {
                 setMSearch(false);
                 setOpen(false);
               }}
-              aria-label="Close search"
+              aria-label={t("nav.closeSearch")}
             >
               <X size={18} />
             </Button>
@@ -297,7 +302,9 @@ export default function Page() {
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
             <CloudSun size={20} />
           </span>
-          <span className="text-base font-semibold tracking-tight max-sm:hidden">Skylark</span>
+          <span className="text-base font-semibold tracking-tight max-sm:hidden">
+            {t("appName")}
+          </span>
         </div>
         <div className="mx-auto hidden w-full max-w-md md:block">{searchBox}</div>
         <div className={cx("ms-auto flex items-center gap-2 md:ms-0", mSearch && "max-md:hidden")}>
@@ -305,13 +312,22 @@ export default function Page() {
             variant="ghost"
             size="icon"
             className="md:hidden"
-            aria-label="Search"
+            aria-label={t("nav.searchAriaMobile")}
             onClick={focusSearch}
           >
             <Search size={20} />
           </Button>
           <Toggle
-            label="Temperature unit"
+            label={t("languageAria")}
+            value={lang}
+            onChange={(v) => switchLang(v as Language)}
+            options={SUPPORTED_LANGUAGES.map((l) => ({
+              id: l,
+              node: l.toUpperCase(),
+            }))}
+          />
+          <Toggle
+            label={t("unit")}
             value={unit}
             onChange={setUnit}
             options={[
@@ -320,7 +336,7 @@ export default function Page() {
             ]}
           />
           <Toggle
-            label="Theme"
+            label={t("theme")}
             value={dark ? "dark" : "light"}
             onChange={(v) => setDark(v === "dark")}
             options={[
@@ -376,12 +392,12 @@ export default function Page() {
           <button
             onClick={() => setSheet(!sheet)}
             className="mx-auto mb-3 flex h-8 w-full cursor-pointer flex-col items-center justify-center gap-1 focus-visible:outline-2 focus-visible:outline-primary"
-            aria-label="Saved cities"
+            aria-label={t("nav.savedCities")}
           >
             <span className="h-1 w-10 rounded-full bg-muted/40" />
             <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
               <List size={13} />
-              Saved cities ({saved.length})
+              {t("nav.savedCitiesCount", { count: num(saved.length) })}
             </span>
           </button>
           <div className="flex min-h-0 flex-1 flex-col">{sidebarBody}</div>
