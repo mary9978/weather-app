@@ -1,5 +1,8 @@
+import { appName, appDescription } from "../../site.config";
+
 export default {
-  appName: "weather-app",
+  appName: appName("en"),
+  appDescription: appDescription("en"),
   languageAria: "Language",
   theme: "Theme",
   unit: "Temperature unit",

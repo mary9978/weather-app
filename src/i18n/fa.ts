@@ -1,5 +1,8 @@
+import { appName, appDescription } from "../../site.config";
+
 export default {
-  appName: "اسکای‌لارک",
+  appName: appName("fa"),
+  appDescription: appDescription("fa"),
   languageAria: "زبان",
   theme: "تم",
   unit: "واحد دما",
