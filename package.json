@@ -1,7 +1,7 @@
 {
   "name": "figma-make-app",
-  "private": true,
   "version": "1.0.0",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,9 +10,11 @@
     "format": "oxfmt"
   },
   "dependencies": {
+    "i18next": "^27.2.15",
     "lucide-react": "^1.94.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-i18next": "^18.0.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

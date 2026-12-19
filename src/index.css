@@ -1,11 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap');
-@import 'tailwindcss';
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Design tokens: color + typography variables */
 :root {
-  --font-sans: 'Inter', 'Vazirmatn', system-ui, sans-serif;
+  --font-sans: "Inter", "Vazirmatn", system-ui, sans-serif;
   --c-primary: #3b82f6;
   --c-accent: #f59e0b;
   --c-bg: #f8fafc;
@@ -36,9 +36,18 @@
   --wx-tint: rgba(245, 158, 11, 0.12);
   --wx-tint2: rgba(59, 130, 246, 0.16);
 }
-[data-weather='cloudy'] { --wx-tint: rgba(148, 163, 184, 0.28); --wx-tint2: rgba(100, 116, 139, 0.18); }
-[data-weather='rainy'] { --wx-tint: rgba(59, 130, 246, 0.24); --wx-tint2: rgba(30, 64, 175, 0.2); }
-[data-weather='night'] { --wx-tint: rgba(99, 102, 241, 0.26); --wx-tint2: rgba(30, 27, 75, 0.35); }
+[data-weather="cloudy"] {
+  --wx-tint: rgba(148, 163, 184, 0.28);
+  --wx-tint2: rgba(100, 116, 139, 0.18);
+}
+[data-weather="rainy"] {
+  --wx-tint: rgba(59, 130, 246, 0.24);
+  --wx-tint2: rgba(30, 64, 175, 0.2);
+}
+[data-weather="night"] {
+  --wx-tint: rgba(99, 102, 241, 0.26);
+  --wx-tint2: rgba(30, 27, 75, 0.35);
+}
 
 @theme inline {
   --font-sans: var(--font-sans);
@@ -53,24 +62,60 @@
   --shadow-card: var(--shadow-card);
 }
 
-@keyframes shimmer { 100% { transform: translateX(100%); } }
-@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-.skeleton { position: relative; overflow: hidden; background: var(--c-soft); border-radius: 10px; }
-.skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(148,163,184,.25), transparent); animation: shimmer 1.4s infinite; }
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { scrollbar-width: none; }
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--c-soft);
+  border-radius: 10px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.25), transparent);
+  animation: shimmer 1.4s infinite;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
 
 @layer base {
-  body { font-family: var(--font-sans); background: var(--c-bg); color: var(--c-text); }
-  [dir='rtl'] body, [dir='rtl'] { font-family: 'Vazirmatn', 'Inter', sans-serif; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--c-bg);
+    color: var(--c-text);
+  }
+  [dir="rtl"] body,
+  [dir="rtl"] {
+    font-family: "Vazirmatn", "Inter", sans-serif;
+  }
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+  :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;
   }
