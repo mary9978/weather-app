@@ -1,14 +1,8 @@
 export default {
-  appName: "Skylark",
+  appName: "weather-app",
   languageAria: "Language",
   theme: "Theme",
   unit: "Temperature unit",
-  status: {
-    live: "Live",
-    loading: "Loading",
-    error: "Error",
-    empty: "Empty",
-  },
   nav: {
     searchPlaceholder: "Search city…",
     searchAria: "Search city",
@@ -20,7 +14,6 @@ export default {
     savedCities: "Saved cities",
     savedCitiesCount: "Saved cities ({{count}})",
     addCity: "Add city",
-    previewState: "Preview state",
   },
   conditions: {
     sunny: "Sunny",
@@ -90,7 +83,8 @@ export default {
   },
   error: {
     notFoundTitle: "City not found",
-    notFoundBody: "We couldn't find a match. Check the spelling or try a nearby city.",
+    notFoundBody:
+      "We couldn't find a match. Check the spelling or try a nearby city.",
     networkTitle: "Can't reach weather service",
     networkBody: "Check your connection and try again.",
     retry: "Try again",

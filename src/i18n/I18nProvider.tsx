@@ -1,9 +1,16 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { registerResources, type Language, isRtl } from "./index";
 import i18n from "./index";
 
-const STORAGE_KEY = "skylark-lang";
+const STORAGE_KEY = "weather-app-lang";
 
 type I18nContextValue = {
   lang: Language;
@@ -19,7 +26,8 @@ function resolveInitialLang(): Language {
   } catch {
     /* localStorage unavailable */
   }
-  const sys = window.navigator.languages?.[0] ?? window.navigator.language ?? "";
+  const sys =
+    window.navigator.languages?.[0] ?? window.navigator.language ?? "";
   return sys.toLowerCase().slice(0, 2) === "fa" ? "fa" : "en";
 }
 

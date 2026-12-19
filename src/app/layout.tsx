@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Vazirmatn } from "next/font/google";
 import "./globals.css";
 import { I18nProvider } from "../i18n/I18nProvider";
+import { QueryProvider } from "../query/QueryProvider";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const vazirmatn = Vazirmatn({
@@ -27,7 +28,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body>
-        <I18nProvider>{children}</I18nProvider>
+        <QueryProvider>
+          <I18nProvider>{children}</I18nProvider>
+        </QueryProvider>
       </body>
     </html>
   );

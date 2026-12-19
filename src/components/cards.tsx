@@ -17,22 +17,57 @@ import {
   MapPin,
   RefreshCw,
   Search,
+  Clock,
 } from "lucide-react";
 import { Card, Skeleton, Tabs, WeatherIcon, Button, cx } from "./ui";
-import { aqiLevel, condKey, daily, hourLabel, hourly, type City } from "../data";
+import {
+  aqiLevel,
+  condKey,
+  daily,
+  fmtDateTime,
+  hourLabel,
+  hourly,
+  type City,
+} from "../data";
 import { localDigits, type Language } from "../i18n";
 
 type Fmt = (c: number) => number;
 const Deg = ({ v }: { v: number }) => <>{Math.round(v)}°</>;
 
-export function Hero({ city, f }: { city: City; f: Fmt }) {
+/** "05:42" style clock from an epoch, matching the ui's src of hourLabel. */
+const fmtTime = (ts: number, lang: Language) =>
+  new Intl.DateTimeFormat(lang === "fa" ? "fa-IR" : "en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(ts));
+
+/** Percent of daylight that has elapsed (0 before sunrise, 100 after sunset). */
+function sunProgress(sunrise: number, sunset: number): number {
+  const now = Date.now();
+  if (now <= sunrise) return 0;
+  if (now >= sunset) return 100;
+  return Math.round(((now - sunrise) / (sunset - sunrise)) * 100);
+}
+
+export function Hero({
+  city,
+  f,
+  sel,
+}: {
+  city: City;
+  f: Fmt;
+  /** Optional selected hour (index into the 24-h series) to preview in place of "now". */
+  sel?: number;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const hrs = hourly(city, 24);
+  const cur = hrs[Math.min(sel ?? 0, hrs.length - 1)];
   const hi = Math.max(...hrs.map((h) => h.t)),
     lo = Math.min(...hrs.map((h) => h.t));
-  const night = hrs[0].cond.includes("night");
-  const time = `${localDigits(String(city.hour).padStart(2, "0"), lang)}:24`;
+  const night = cur.cond.includes("night");
+  const { date, time } = fmtDateTime(city.updated, lang);
   return (
     <Card variant="hero" className="relative overflow-hidden lg:col-span-2">
       <div
@@ -46,21 +81,33 @@ export function Hero({ city, f }: { city: City; f: Fmt }) {
             {city.country}
           </div>
           <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{city.name}</h1>
-          <p className="mt-1 text-sm text-muted">Thursday, 12 June · {time} {t("hero.local")}</p>
+          <p className="mt-1 text-sm text-muted">
+            {date} · {time} {t("hero.local")}
+          </p>
         </div>
-        <WeatherIcon cond={hrs[0].cond} size={104} className="drop-shadow-lg max-md:size-20" />
+        <WeatherIcon cond={cur.cond} size={104} className="drop-shadow-lg max-md:size-20" />
       </div>
       <div className="relative mt-4 flex flex-wrap items-end gap-x-8 gap-y-4">
         <div className="text-[88px] font-light leading-none tracking-tighter max-md:text-[72px]">
           <span className="text-accent">
-            <Deg v={f(hrs[0].t)} />
+            <Deg v={f(cur.t)} />
           </span>
         </div>
         <div className="pb-2">
-          <p className="text-lg font-medium">{t(condKey(hrs[0].cond))}</p>
+          <p className="text-lg font-medium">{t(condKey(cur.cond))}</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
             <Thermometer size={14} className="text-accent" />
-            {t("hero.feelsLike")} <Deg v={f(hrs[0].t - 1.5)} />
+            {sel !== undefined ? (
+              <>
+                {hourLabel(cur, sel, lang)}
+                <span className="size-1 rounded-full bg-muted" />
+                <Clock size={13} />
+              </>
+            ) : (
+              <>
+                {t("hero.feelsLike")} <Deg v={f(city.feels)} />
+              </>
+            )}
           </p>
           <p className="mt-1 text-sm text-muted">
             {t("hero.highLabel")}: <Deg v={f(hi)} /> &nbsp; {t("hero.lowLabel")}: <Deg v={f(lo)} />
@@ -156,14 +203,17 @@ export function Stats({ city }: { city: City }) {
           <div className="flex items-center justify-between text-sm font-semibold">
             <span className="flex items-center gap-2">
               <Sunrise size={18} className="text-accent" />
-              05:42
+              {localDigits(fmtTime(city.sunrise, lang), lang)}
             </span>
             <div className="mx-4 h-1.5 flex-1 rounded-full bg-soft">
-              <div className="h-full w-[62%] rounded-full bg-gradient-to-r from-accent to-primary" />
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-accent to-primary"
+                style={{ width: `${sunProgress(city.sunrise, city.sunset)}%` }}
+              />
             </div>
             <span className="flex items-center gap-2">
               <Sunset size={18} className="text-accent" />
-              20:31
+              {localDigits(fmtTime(city.sunset, lang), lang)}
             </span>
           </div>
         </Card>
@@ -172,7 +222,18 @@ export function Stats({ city }: { city: City }) {
   );
 }
 
-export function Hourly({ city, f }: { city: City; f: Fmt }) {
+export function Hourly({
+  city,
+  f,
+  sel,
+  onSelect,
+}: {
+  city: City;
+  f: Fmt;
+  /** Index into the 24-h series currently previewed in the Hero. */
+  sel: number;
+  onSelect: (i: number) => void;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Language;
   const hrs = hourly(city, 24);
@@ -182,9 +243,11 @@ export function Hourly({ city, f }: { city: City; f: Fmt }) {
         {hrs.map((h, i) => (
           <button
             key={i}
+            onClick={() => onSelect(i)}
+            aria-pressed={i === sel}
             className={cx(
               "flex w-[68px] shrink-0 cursor-pointer flex-col items-center gap-2 rounded-2xl border px-2 py-3 transition hover:-translate-y-0.5 hover:bg-soft focus-visible:outline-2 focus-visible:outline-primary active:scale-95",
-              i === 0 ? "border-primary bg-soft" : "border-transparent",
+              i === sel ? "border-primary bg-soft" : "border-transparent",
             )}
           >
             <span className="text-xs text-muted">{hourLabel(h, i, lang)}</span>

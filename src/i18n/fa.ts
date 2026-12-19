@@ -3,12 +3,6 @@ export default {
   languageAria: "زبان",
   theme: "تم",
   unit: "واحد دما",
-  status: {
-    live: "زنده",
-    loading: "در حال بارگذاری",
-    error: "خطا",
-    empty: "خالی",
-  },
   nav: {
     searchPlaceholder: "جستجوی شهر…",
     searchAria: "جستجوی شهر",
@@ -20,7 +14,6 @@ export default {
     savedCities: "شهرهای ذخیره‌شده",
     savedCitiesCount: "شهرهای ذخیره‌شده ({{count}})",
     addCity: "افزودن شهر",
-    previewState: "حالت پیش‌نمایش",
   },
   conditions: {
     sunny: "آفتابی",

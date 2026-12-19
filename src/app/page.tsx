@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CloudSun,
@@ -26,17 +26,29 @@ import {
   Stats,
   Week,
 } from "../components/cards";
-import { bgMode, CITIES, hourly } from "../data";
-import { localDigits, SUPPORTED_LANGUAGES, type Language } from "../i18n";
+import { bgMode, type CityMeta } from "../data";
+import { localDigits, SUPPORTED_LANGUAGES, isRtl, type Language } from "../i18n";
 import { useI18n } from "../i18n/I18nProvider";
+import { type SearchResult, useCity, useCitySearch } from "../api/weather";
+import { useCities } from "../store/cities";
 
-type Status = "live" | "loading" | "error" | "empty";
 const bgGrad: Record<string, string> = {
   sunny: "linear-gradient(160deg, var(--wx-tint) 0%, transparent 45%)",
   cloudy: "linear-gradient(160deg, var(--wx-tint) 0%, transparent 55%)",
   rainy: "linear-gradient(170deg, var(--wx-tint) 0%, var(--wx-tint2) 40%, transparent 75%)",
   night: "linear-gradient(170deg, var(--wx-tint2) 0%, var(--wx-tint) 35%, transparent 80%)",
 };
+
+/** Convert a geocoding result into a stable selectable city entry. */
+function toMeta(r: SearchResult): CityMeta {
+  return {
+    id: `geo-${r.id}`,
+    name: r.name,
+    country: r.country,
+    lat: r.latitude,
+    lon: r.longitude,
+  };
+}
 
 export default function Page() {
   const { t, i18n } = useTranslation();
@@ -45,55 +57,71 @@ export default function Page() {
   const { switchLang } = useI18n();
   const [dark, setDark] = useState(false);
   const [unit, setUnit] = useState("C");
-  const [saved, setSaved] = useState(["nyc", "lon", "tok", "dxb"]);
-  const [cur, setCur] = useState<string | null>("nyc");
-  const [status, setStatus] = useState<Status>("loading");
-  const [errKind, setErrKind] = useState<"notfound" | "network">("notfound");
+  const [errKind, setErrKind] = useState<"notfound" | "network">("network");
   const [collapsed, setCollapsed] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [mSearch, setMSearch] = useState(false);
-  const [recents, setRecents] = useState(["Paris", "Tehran"]);
-  const timer = useRef<number>(0);
+
+  // City list + selection live in the Zustand store (defaults to Tehran).
+  const saved = useCities((s) => s.saved);
+  const curId = useCities((s) => s.curId);
+  const recents = useCities((s) => s.recents);
+  const setCurrent = useCities((s) => s.setCurrent);
+  const addCity = useCities((s) => s.addCity);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
-  const load = (id: string | null) => {
-    clearTimeout(timer.current);
-    if (!id) return setStatus("empty");
-    setCur(id);
-    setStatus("loading");
-    timer.current = window.setTimeout(() => setStatus("live"), 900);
-  };
-  useEffect(() => {
-    load("nyc");
-    return () => clearTimeout(timer.current);
-  }, []);
 
-  const city = CITIES.find((c) => c.id === cur) ?? null;
+  const curMeta = saved.find((c) => c.id === curId) ?? null;
+  // Selected hourly slot (index) previewed in the Hero; resets when city changes.
+  const [sel, setSel] = useState(0);
+  useEffect(() => setSel(0), [curId]);
+
+  // Live data via React Query for the selected city.
+  const cityQ = useCity(curMeta);
+  const city = cityQ.data ?? null;
+
+  // Geocoding search (enabled only while the dropdown is open with a query).
+  const searchQ = useCitySearch(q, open, lang);
+
+  // Map status: no selection → empty; first load → loading; error → error; else live.
+  const status: "live" | "loading" | "error" | "empty" = useMemo(() => {
+    if (!curMeta) return "empty";
+    if (cityQ.isError) return "error";
+    if (cityQ.isPending && !cityQ.data) return "loading";
+    return "live";
+  }, [curMeta, cityQ]);
+
   const f = (c: number) => (unit === "F" ? (c * 9) / 5 + 32 : c);
-  const matches = q ? CITIES.filter((c) => c.name.toLowerCase().includes(q.toLowerCase())) : [];
-  const pick = (id: string) => {
-    const c = CITIES.find((x) => x.id === id)!;
-    setSaved((s) => (s.includes(id) ? s : [...s, id]));
-    setRecents((r) => [c.name, ...r.filter((n) => n !== c.name)].slice(0, 4));
+
+  const choose = (m: CityMeta) => {
+    addCity(m);
     setQ("");
     setOpen(false);
     setMSearch(false);
     setSheet(false);
-    load(id);
   };
+
+  const load = (id: string) => {
+    const m = saved.find((c) => c.id === id);
+    setCurrent(id);
+    setMSearch(false);
+    setOpen(false);
+    if (!m) setErrKind("notfound");
+  };
+
   const submit = () => {
-    if (matches[0]) return pick(matches[0].id);
+    const r = searchQ.data?.[0];
+    if (r) return choose(toMeta(r));
     if (q.trim()) {
-      setErrKind("notfound");
-      setStatus("error");
-      setOpen(false);
-      setMSearch(false);
+      // No geocoding match — reflect it as a soft error in the dropdown instead.
+      setOpen(true);
     }
   };
+
   const focusSearch = () => {
     setSheet(false);
     setMSearch(true);
@@ -108,13 +136,8 @@ export default function Page() {
       50,
     );
   };
-  const setPreview = (s: Status) => {
-    clearTimeout(timer.current);
-    if (s === "live") return load(cur ?? "nyc");
-    if (s === "error") setErrKind("network");
-    setStatus(s);
-  };
 
+  // Status is derived from React Query.
   const mode = city && status !== "empty" ? bgMode(city) : "cloudy";
 
   const searchBox = (
@@ -124,6 +147,7 @@ export default function Page() {
         placeholder={t("nav.searchPlaceholder")}
         value={q}
         aria-label={t("nav.searchAria")}
+        dir={isRtl(lang) ? "rtl" : "ltr"}
         onChange={(e) => {
           setQ(e.target.value);
           setOpen(true);
@@ -160,8 +184,11 @@ export default function Page() {
                   <button
                     key={r}
                     onClick={() => {
-                      const c = CITIES.find((x) => x.name === r);
-                      c && pick(c.id);
+                      const m = saved.find((x) => x.name === r);
+                      if (m) return load(m.id);
+                      // Not in saved — run a fresh geo search for that name.
+                      setQ(r);
+                      setOpen(true);
                     }}
                     className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-start text-sm hover:bg-soft focus-visible:bg-soft active:bg-primary/20"
                   >
@@ -170,21 +197,26 @@ export default function Page() {
                   </button>
                 ))}
               </>
-            ) : matches.length ? (
-              matches.map((c) => (
-                <button
-                  key={c.id}
-                  role="option"
-                  onClick={() => pick(c.id)}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-start hover:bg-soft focus-visible:bg-soft active:bg-primary/20"
-                >
-                  <MapPin size={15} className="text-primary" />
-                  <span className="flex-1 text-sm">
-                    <b className="font-medium">{c.name}</b>
-                    <span className="text-muted">, {c.country}</span>
-                  </span>
-                </button>
-              ))
+            ) : searchQ.isFetching ? (
+              <p className="px-3 py-4 text-center text-sm text-muted">…</p>
+            ) : searchQ.data && searchQ.data.length ? (
+              searchQ.data.map((r) => {
+                const m = toMeta(r);
+                return (
+                  <button
+                    key={m.id}
+                    role="option"
+                    onClick={() => choose(m)}
+                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-start hover:bg-soft focus-visible:bg-soft active:bg-primary/20"
+                  >
+                    <MapPin size={15} className="text-primary" />
+                    <span className="flex-1 text-sm">
+                      <b className="font-medium">{r.name}</b>
+                      <span className="text-muted">, {r.country}</span>
+                    </span>
+                  </button>
+                );
+              })
             ) : (
               <p className="px-3 py-4 text-center text-sm text-muted">{t("nav.noMatch", { q })}</p>
             )}
@@ -196,36 +228,30 @@ export default function Page() {
 
   const list = (
     <ul className="flex flex-col gap-1">
-      {saved.map((id) => {
-        const c = CITIES.find((x) => x.id === id)!;
-        const h = hourly(c, 1)[0];
-        const active = id === cur && status !== "empty";
-        return (
-          <li key={id}>
-            <button
-              onClick={() => {
-                setSheet(false);
-                load(id);
-              }}
-              title={c.name}
-              className={cx(
-                "flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-start transition active:scale-[.98] hover:bg-soft",
-                active && "bg-soft ring-1 ring-primary/40",
-                collapsed && "lg:justify-center lg:px-0",
-              )}
-            >
-              <WeatherIcon cond={h.cond} size={22} />
-              <span className={cx("min-w-0 flex-1", collapsed && "lg:hidden")}>
-                <span className="block truncate text-sm font-medium">{c.name}</span>
-                <span className="block text-xs text-muted">{c.country}</span>
-              </span>
+      {saved.map((m) => (
+        <li key={m.id}>
+          <button
+            onClick={() => load(m.id)}
+            title={m.name}
+            className={cx(
+              "flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-start transition active:scale-[.98] hover:bg-soft",
+              m.id === curId && "bg-soft ring-1 ring-primary/40",
+              collapsed && "lg:justify-center lg:px-0",
+            )}
+          >
+            <MapPin size={16} className="text-muted" />
+            <span className={cx("min-w-0 flex-1", collapsed && "lg:hidden")}>
+              <span className="block truncate text-sm font-medium">{m.name}</span>
+              <span className="block text-xs text-muted">{m.country}</span>
+            </span>
+            {m.id === curId && city && (
               <span className={cx("text-sm font-semibold", collapsed && "lg:hidden")}>
-                {num(Math.round(f(h.t)))}°
+                {num(Math.round(f(city.t)))}°
               </span>
-            </button>
-          </li>
-        );
-      })}
+            )}
+          </button>
+        </li>
+      ))}
     </ul>
   );
 
@@ -255,23 +281,6 @@ export default function Page() {
         <Plus size={16} />
         <span className={cx(collapsed && "lg:hidden")}>{t("nav.addCity")}</span>
       </Button>
-      <div className={cx("mt-4 border-t border-line pt-3", collapsed && "lg:hidden")}>
-        <p className="mb-2 px-1 text-xs text-muted">{t("nav.previewState")}</p>
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-soft p-1">
-          {(["live", "loading", "error", "empty"] as Status[]).map((s) => (
-            <button
-              key={s}
-              onClick={() => setPreview(s)}
-              className={cx(
-                "cursor-pointer rounded-lg py-1 text-[11px] font-medium capitalize transition",
-                status === s ? "bg-card text-primary shadow-sm" : "text-muted hover:text-ink",
-              )}
-            >
-              {t(`status.${s}`)}
-            </button>
-          ))}
-        </div>
-      </div>
     </>
   );
 
@@ -361,17 +370,17 @@ export default function Page() {
           <div
             className="mx-auto max-w-[1100px]"
             style={{ animation: "rise .4s" }}
-            key={`${cur}-${status}`}
+            key={`${curId}-${status}`}
           >
             {status === "loading" && <DashboardSkeleton />}
-            {status === "error" && <ErrorState kind={errKind} onRetry={() => load(cur ?? "nyc")} />}
+            {status === "error" && <ErrorState kind={errKind} onRetry={() => cityQ.refetch()} />}
             {status === "empty" && <EmptyState onSearch={focusSearch} />}
             {status === "live" && city && (
               <div className="grid gap-4 lg:grid-cols-3">
-                <Hero city={city} f={f} />
+                <Hero city={city} f={f} sel={sel} />
                 <AirQuality city={city} />
                 <Stats city={city} />
-                <Hourly city={city} f={f} />
+                <Hourly city={city} f={f} sel={sel} onSelect={setSel} />
                 <Chart city={city} f={f} />
                 <Week city={city} f={f} />
               </div>
