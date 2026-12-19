@@ -1,0 +1,10 @@
+{
+  "description": "Check current conditions, hourly and 7-day forecasts, and air quality for saved cities, with customizable units and light or dark themes.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
